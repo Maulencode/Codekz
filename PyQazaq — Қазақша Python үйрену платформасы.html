@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="kk" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PyQazaq — Қазақша Python үйрену платформасы</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter & JetBrains Mono Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Skulpt Python 3 Interpreter -->
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        /* Code Editor */
+        .code-editor-wrap {
+            display: flex;
+            position: relative;
+            background-color: #090d16;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            line-height: 1.65;
+        }
+        .line-numbers {
+            width: 44px;
+            padding: 16px 8px;
+            text-align: right;
+            color: #475569;
+            background-color: #0f172a;
+            border-right: 1px solid #1e293b;
+            user-select: none;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .code-textarea {
+            flex: 1;
+            padding: 16px;
+            background: transparent;
+            color: #e2e8f0;
+            border: none;
+            outline: none;
+            resize: none;
+            white-space: pre;
+            overflow-wrap: normal;
+            overflow-x: auto;
+            tab-size: 4;
+            -webkit-user-select: text !important;
+            user-select: text !important;
+        }
+
+        /* Anti-Select & Security Blur */
+        .anti-select {
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+        .security-blurred {
+            filter: blur(26px) brightness(0.12) !important;
+            pointer-events: none !important;
+            transition: filter 0.12s ease;
+        }
+
+        /* Mechanism #3: Moving Visible Dynamic Watermark */
+        @keyframes watermarkDrift {
+            0%   { transform: translate(-4%, -4%); }
+            50%  { transform: translate(4%, 4%); }
+            100% { transform: translate(-4%, -4%); }
+        }
+        #dynamicWatermark {
+            position: fixed;
+            inset: -12%;
+            z-index: 45;
+            pointer-events: none;
+            overflow: hidden;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(5, 1fr);
+            align-items: center;
+            justify-items: center;
+            opacity: 0.14;
+            user-select: none;
+            animation: watermarkDrift 22s ease-in-out infinite;
+        }
+        .watermark-item {
+            transform: rotate(-28deg);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            font-weight: 700;
+            color: #e2e8f0;
+            white-space: nowrap;
+            text-align: center;
+            line-height: 1.45;
+            letter-spacing: 0.02em;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+        }
+
+        /* Print / PDF Protection */
+        @media print {
+            body {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col anti-select">
+
+    <!-- ==================== MECHANISM #3: MOVING DYNAMIC WATERMARK ==================== -->
+    <div id="dynamicWatermark" class="hidden"></div>
+
+    <!-- ==================== MECHANISM #1: MANDATORY FULLSCREEN OVERLAY ==================== -->
+    <div id="fullscreenLockOverlay" class="hidden fixed inset-0 z-[75] bg-slate-950/95 backdrop-blur-2xl flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-indigo-500/60 rounded-2xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl">
+            <div id="fsOverlayIcon" class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-indigo-500/15 border border-indigo-500/40 flex items-center justify-center text-3xl">
+                🔒
+            </div>
+            <h2 id="fsOverlayTitle" class="text-xl sm:text-2xl font-extrabold text-white mb-2">
+                Тапсырмаларды ашу үшін толық экран режимін қосыңыз
+            </h2>
+            <p id="fsOverlayDesc" class="text-sm text-slate-300 mb-6 leading-relaxed">
+                Қауіпсіздік талаптарына сай тапсырмалар тек толық экран режимінде орындалады. Толық экраннан шығу (Esc) бұзушылық ретінде тіркеледі.
+            </p>
+            <div class="space-y-2.5">
+                <button onclick="enterMandatoryFullscreen()" class="w-full py-3.5 px-4 bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white font-extrabold rounded-xl transition shadow-lg">
+                    ⛶ Толық экранда бастау
+                </button>
+                <button id="fallbackWindowBtn" onclick="enterSafeWindowFallback()" class="hidden w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-bold text-xs rounded-xl transition">
+                    🛡️ Қорғалған терезе режимінде жалғастыру
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MECHANISM #2: CURSOR LEAVE SHIELD ==================== -->
+    <div id="cursorLeaveOverlay" class="hidden fixed inset-0 z-[68] bg-slate-950/90 backdrop-blur-2xl flex items-center justify-center p-4 pointer-events-none">
+        <div class="bg-slate-900/95 border-2 border-amber-500/60 rounded-2xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-4xl mb-3">🛡️</div>
+            <h3 class="text-lg sm:text-xl font-extrabold text-amber-300 mb-1.5">
+                Курсор жұмыс аймағынан шықты
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-300">
+                Тапсырма уақытша жасырылды. Жұмысты жалғастыру үшін тінтуірді экран ішіне қайтарыңыз.
+            </p>
+        </div>
+    </div>
+
+    <!-- ==================== PRIVACY / VIOLATION SHIELD OVERLAY ==================== -->
+    <div id="securityShieldOverlay" class="hidden fixed inset-0 z-[72] bg-slate-950/95 backdrop-blur-2xl flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-rose-500/60 rounded-2xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-rose-500/15 border border-rose-500/40 flex items-center justify-center text-3xl">
+                ⚠️
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-2">
+                Қауіпсіздік ескертуі!
+            </h2>
+            <p id="shieldReasonText" class="text-sm text-rose-300 font-medium mb-3">
+                Басқа терезеге ауысу немесе скриншот жасау әрекеті тіркелді!
+            </p>
+            <p class="text-xs text-slate-400 mb-6 leading-relaxed">
+                Тапсырманы қорғау мақсатында экран уақытша бұғатталды. Бұл әрекет профиліңізге және рейтинг кестесіне тіркелді.
+            </p>
+            <button onclick="deactivateSecurityShield()" class="w-full py-3 px-4 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold rounded-xl transition shadow-lg">
+                Жұмысты жалғастыру
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== SECURITY TOAST ==================== -->
+    <div id="securityToast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[80] bg-rose-950/95 border border-rose-500/60 text-rose-200 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold max-w-md w-[90%] backdrop-blur-md">
+        <span class="text-lg shrink-0">🛡️</span>
+        <span id="securityToastText">Тыйым салынған әрекет!</span>
+    </div>
+
+    <!-- ==================== LOGIN MODAL ==================== -->
+    <div id="loginModal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl">
+            <div class="flex items-center justify-center mb-5">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-500 flex items-center justify-center shadow-lg">
+                    <span class="text-3xl">🐍</span>
+                </div>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-center text-white mb-2">
+                Py<span class="text-emerald-400">Qazaq</span>
+            </h1>
+            <p class="text-slate-400 text-center text-sm mb-6">
+                Python тілін басынан бастап қазақша үйрен! Әр оқушыға жеке нұсқа беріледі. XP жинап, үздіктер қатарына қосыл!
+            </p>
+
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label for="studentNameInput" class="block text-sm font-medium text-slate-300 mb-1.5">
+                        Аты-жөніңіз <span class="text-rose-400">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        id="studentNameInput"
+                        required
+                        maxlength="40"
+                        placeholder="Мысалы: Әлихан Нұрлан"
+                        class="w-full px-4 py-3 bg-slate-950 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition select-text"
+                    >
+                </div>
+                <div>
+                    <label for="studentClassInput" class="block text-sm font-medium text-slate-300 mb-1.5">
+                        Сыныбыңыз <span class="text-slate-500 text-xs">(мысалы: 8А, 10Б)</span>
+                    </label>
+                    <input
+                        type="text"
+                        id="studentClassInput"
+                        maxlength="15"
+                        list="classSuggestions"
+                        placeholder="Мысалы: 8А"
+                        class="w-full px-4 py-3 bg-slate-950 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition select-text"
+                    >
+                    <datalist id="classSuggestions">
+                        <option value="7А"></option>
+                        <option value="8А"></option>
+                        <option value="8Б"></option>
+                        <option value="9А"></option>
+                        <option value="10Б"></option>
+                        <option value="11А"></option>
+                    </datalist>
+                </div>
+                <div id="loginError" class="hidden text-rose-400 text-xs bg-rose-950/50 border border-rose-800/50 rounded-lg p-3"></div>
+                <button
+                    type="submit"
+                    class="w-full py-3.5 px-4 bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white font-bold rounded-xl shadow-lg transition flex items-center justify-center gap-2"
+                >
+                    <span>Оқуды бастау</span>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== LEADERBOARD MODAL ==================== -->
+    <div id="leaderboardModal" class="hidden fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl">
+            <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <span class="text-2xl">🏆</span>
+                    <div>
+                        <h2 class="text-xl font-bold text-white">Үздіктер тақтасы (Рейтинг)</h2>
+                        <p class="text-xs text-slate-400">Оқушылардың XP балы, дәрежесі және қауіпсіздік мәртебесі</p>
+                    </div>
+                </div>
+                <button onclick="toggleModal('leaderboardModal', false)" class="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div id="leaderboardContent" class="p-5 overflow-y-auto flex-1 space-y-2.5"></div>
+        </div>
+    </div>
+
+    <!-- ==================== PROFILE & BADGES MODAL ==================== -->
+    <div id="profileModal" class="hidden fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl">
+            <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <span class="text-2xl">🎖️</span>
+                    <div>
+                        <h2 class="text-xl font-bold text-white">Менің жетістіктерім және Марапаттар</h2>
+                        <p class="text-xs text-slate-400">5 дәреже, курс прогресі және 6 марапат белгісі</p>
+                    </div>
+                </div>
+                <button onclick="toggleModal('profileModal', false)" class="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div id="profileContent" class="p-5 overflow-y-auto flex-1 space-y-6"></div>
+        </div>
+    </div>
+
+    <!-- ==================== TOP HEADER ==================== -->
+    <header class="bg-slate-900/95 border-b border-slate-800 sticky top-0 z-30 backdrop-blur-md">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            <!-- Brand & Mobile Menu -->
+            <div class="flex items-center gap-2.5">
+                <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-white">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+                <div class="flex items-center gap-2">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-emerald-500 flex items-center justify-center shadow">
+                        <span class="text-lg">🐍</span>
+                    </div>
+                    <span class="font-extrabold text-lg tracking-tight text-white">Py<span class="text-emerald-400">Qazaq</span></span>
+                </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="hidden xl:flex items-center gap-3 flex-1 max-w-xs mx-3">
+                <div class="flex-1">
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="text-slate-400">Курс прогресі</span>
+                        <span id="navProgressText" class="font-semibold text-emerald-400">0 / 14</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="navProgressBar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Controls -->
+            <div class="flex items-center gap-2">
+                <!-- Live Security Status Pill -->
+                <div id="navSecurityBadge" class="hidden sm:flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-xs font-bold text-emerald-400">🛡️ Қорғалған</span>
+                    <span id="navViolationCount" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-950 text-slate-300 border border-slate-700">0</span>
+                </div>
+
+                <!-- Fullscreen Toggle -->
+                <button onclick="toggleFullscreen()" class="hidden md:flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-700 transition">
+                    <span>⛶</span>
+                    <span id="fullscreenBtnText">Толық экран</span>
+                </button>
+
+                <!-- XP Pill -->
+                <div class="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-amber-400 text-sm">⚡</span>
+                    <span id="navXP" class="font-bold text-amber-400 text-xs sm:text-sm">0 XP</span>
+                </div>
+
+                <!-- Student Profile / Badges -->
+                <button onclick="openProfileModal()" class="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1.5 rounded-xl transition text-left">
+                    <span id="navRankIcon" class="text-base">🌱</span>
+                    <div class="hidden sm:block leading-tight">
+                        <div id="navStudentName" class="text-xs font-bold text-white max-w-[120px] truncate">Оқушы</div>
+                        <div id="navRankName" class="text-[10px] text-slate-400">Жас бағдарламашы</div>
+                    </div>
+                </button>
+
+                <!-- Leaderboard Button -->
+                <button onclick="openLeaderboardModal()" class="flex items-center gap-1.5 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-indigo-500/40 transition">
+                    <span>🏆</span>
+                    <span class="hidden md:inline">Үздіктер тақтасы</span>
+                </button>
+
+                <!-- Logout Button -->
+                <button onclick="logoutStudent()" title="Шығу" class="flex items-center gap-1 bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-rose-800/50 transition">
+                    <span>Шығу</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== MAIN 3-COLUMN WORKSPACE ==================== -->
+    <div id="mainWorkspace" class="flex-1 flex max-w-[1600px] w-full mx-auto relative overflow-hidden">
+
+        <!-- 1. LEFT SIDEBAR: 6 MODULES / 14 TASKS -->
+        <aside id="curriculumSidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 sm:w-80 bg-slate-900 border-r border-slate-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 flex flex-col h-full lg:h-[calc(100vh-61px)] shrink-0">
+            <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+                <h2 class="font-bold text-xs uppercase tracking-wider text-slate-400">Сабақтар (6 бөлім • 14 тапсырма)</h2>
+                <button id="closeSidebarBtn" class="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div id="curriculumList" class="flex-1 overflow-y-auto p-3 space-y-4"></div>
+        </aside>
+
+        <!-- Mobile Backdrop -->
+        <div id="sidebarBackdrop" class="hidden fixed inset-0 z-30 bg-slate-950/70 backdrop-blur-xs lg:hidden"></div>
+
+        <!-- 2 & 3. CENTER THEORY + RIGHT CODE EDITOR -->
+        <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 h-full lg:h-[calc(100vh-61px)] overflow-y-auto lg:overflow-hidden">
+
+            <!-- CENTER PANE: THEORY & PERSONALIZED TASK -->
+            <section id="taskPane" class="lg:col-span-5 bg-slate-950 border-b lg:border-b-0 lg:border-r border-slate-800 p-4 sm:p-6 overflow-y-auto flex flex-col gap-5">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2 mb-2.5">
+                        <span id="lessonModuleTag" class="text-xs font-semibold text-indigo-300 bg-indigo-500/15 px-2.5 py-1 rounded-lg border border-indigo-500/30">1-бөлім</span>
+                        <span id="lessonDifficultyTag" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Оңай</span>
+                        <span id="lessonXpTag" class="text-xs font-bold text-amber-400 bg-amber-500/15 px-2.5 py-1 rounded-lg border border-amber-500/30">+10 XP</span>
+                        <span id="lessonVariantBadge" class="text-xs font-mono font-bold text-cyan-300 bg-cyan-500/10 px-2.5 py-1 rounded-lg border border-cyan-500/30">🎲 Жеке нұсқа #0000</span>
+                        <span id="lessonCompletedBadge" class="hidden text-xs font-bold text-emerald-400 bg-emerald-500/15 px-2.5 py-1 rounded-lg border border-emerald-500/30 items-center gap-1">✅ Орындалды</span>
+                    </div>
+                    <h1 id="lessonTitle" class="text-xl sm:text-2xl font-extrabold text-white">1. Сәлемдесу</h1>
+                </div>
+
+                <!-- Theory Card -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+                    <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+                        <span>📖</span> Теория
+                    </h3>
+                    <div id="lessonTheory" class="text-sm text-slate-300 leading-relaxed space-y-2"></div>
+                    <div class="mt-3">
+                        <div class="text-xs font-semibold text-slate-400 mb-1.5">Мысал код:</div>
+                        <pre id="lessonExample" class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs sm:text-sm font-mono text-indigo-300 overflow-x-auto"></pre>
+                    </div>
+                </div>
+
+                <!-- Personalized Task Card -->
+                <div class="bg-slate-900 border border-indigo-500/40 rounded-2xl p-4 sm:p-5 space-y-3">
+                    <h3 class="text-sm font-bold text-emerald-400 flex items-center gap-2">
+                        <span>🎯</span> Практикалық тапсырма
+                    </h3>
+                    <div id="lessonTaskDesc" class="text-sm text-slate-200 leading-relaxed"></div>
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                        <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-1">Күтілетін нәтиже:</div>
+                        <pre id="lessonExpectedOutput" class="font-mono text-xs sm:text-sm text-emerald-400 whitespace-pre-wrap"></pre>
+                    </div>
+
+                    <!-- Hint -->
+                    <div class="pt-1">
+                        <button onclick="toggleHint()" class="text-xs font-semibold text-amber-400 hover:text-amber-300 flex items-center gap-1.5 transition">
+                            <span>💡</span>
+                            <span>Көмек алу (Hint)</span>
+                        </button>
+                        <div id="lessonHintBox" class="hidden mt-2.5 p-3 bg-amber-950/30 border border-amber-500/30 rounded-xl text-xs text-amber-200 font-mono whitespace-pre-wrap leading-relaxed"></div>
+                    </div>
+                </div>
+
+                <!-- Navigation -->
+                <div class="flex items-center justify-between gap-3 pt-2 mt-auto">
+                    <button id="prevLessonBtn" onclick="navigateLesson(-1)" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs sm:text-sm font-semibold text-slate-300 transition disabled:opacity-40 disabled:cursor-not-allowed">
+                        ← Алдыңғы
+                    </button>
+                    <button id="nextLessonBtn" onclick="navigateLesson(1)" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs sm:text-sm font-semibold text-slate-300 transition disabled:opacity-40 disabled:cursor-not-allowed">
+                        Келесі →
+                    </button>
+                </div>
+            </section>
+
+            <!-- RIGHT PANE: PYTHON CODE EDITOR & CONSOLE -->
+            <section class="lg:col-span-7 flex flex-col bg-slate-950 min-h-[520px] lg:min-h-0">
+                <!-- Editor Toolbar -->
+                <div class="bg-slate-900 border-b border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-rose-500/80"></span>
+                        <span class="w-3 h-3 rounded-full bg-amber-500/80"></span>
+                        <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+                        <span class="ml-2 text-xs font-mono text-slate-400">main.py</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="resetCode()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
+                            ↺ Тазалау
+                        </button>
+                        <button onclick="runCode(true)" class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition flex items-center gap-1.5 shadow">
+                            <span>▶</span>
+                            <span>Іске қосу және тексеру</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Code Editor -->
+                <div class="code-editor-wrap flex-1 min-h-[240px] overflow-hidden">
+                    <div id="lineNumbers" class="line-numbers">1</div>
+                    <textarea
+                        id="codeEditor"
+                        class="code-textarea"
+                        spellcheck="false"
+                        autocomplete="off"
+                        autocorrect="off"
+                        autocapitalize="off"
+                        placeholder="# Python кодын осында теріп жазыңыз..."
+                    ></textarea>
+                </div>
+
+                <!-- Feedback Banner -->
+                <div id="feedbackBanner" class="hidden px-4 py-3 border-t text-sm font-medium flex items-center justify-between gap-3">
+                    <div id="feedbackText" class="flex items-center gap-2"></div>
+                    <button id="feedbackNextBtn" onclick="navigateLesson(1)" class="hidden px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs hover:bg-emerald-400 transition shrink-0">
+                        Келесі тапсырма →
+                    </button>
+                </div>
+
+                <!-- Output Console -->
+                <div class="h-48 sm:h-56 bg-[#070b14] border-t border-slate-800 flex flex-col">
+                    <div class="px-4 py-2 bg-slate-900/70 border-b border-slate-800/80 flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Консоль (Нәтиже)</span>
+                        <button onclick="clearConsole()" class="text-xs text-slate-500 hover:text-slate-300 transition">Тазалау</button>
+                    </div>
+                    <pre id="outputConsole" class="flex-1 p-4 font-mono text-xs sm:text-sm text-slate-200 overflow-y-auto whitespace-pre-wrap"><span class="text-slate-500">Кодты орындау үшін «Іске қосу және тексеру» батырмасын басыңыз...</span></pre>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ==================== APPLICATION LOGIC ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ============================================================
+        // 1. DETERMINISTIC SEEDED PRNG (MECHANISM #4: PER-STUDENT DATA)
+        // ============================================================
+        function hashString(str) {
+            let h = 2166136261 >>> 0;
+            for (let i = 0; i < str.length; i++) {
+                h ^= str.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return h >>> 0;
+        }
+
+        function createPRNG(seed) {
+            let s = seed >>> 0;
+            return function() {
+                s = (s + 0x6D2B79F5) >>> 0;
+                let t = Math.imul(s ^ (s >>> 15), 1 | s);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        function randInt(rng, min, max) {
+            return Math.floor(rng() * (max - min + 1)) + min;
+        }
+
+        function pick(rng, arr) {
+            return arr[Math.floor(rng() * arr.length)];
+        }
+
+        function buildCurriculumForSeed(seedNumber) {
+            const rng = createPRNG(seedNumber);
+
+            // Personalized parameters per student
+            const cities = ["Алматы", "Астана", "Шымкент", "Тараз", "Ақтөбе", "Қарағанды", "Түркістан", "Семей"];
+            const topics = ["Алгоритм", "Кодтау", "Робототехника", "Киберқауіпсіздік", "Жасанды интеллект"];
+
+            const t1City = pick(rng, cities);
+            const t1Num = randInt(rng, 10, 99);
+            const t2Word = pick(rng, topics);
+            const t2Year = randInt(rng, 2026, 2035);
+
+            const t3A = randInt(rng, 12, 48);
+            const t3B = randInt(rng, 15, 52);
+            const t3Sum = t3A + t3B;
+
+            const t4W = randInt(rng, 6, 18);
+            const t4H = randInt(rng, 7, 19);
+            const t4Area = t4W * t4H;
+
+            const t5Val = randInt(rng, 30, 95);
+            const t5Limit = randInt(rng, 40, 80);
+            const t5Res = t5Val > t5Limit ? "True" : "False";
+
+            const t6Num = randInt(rng, 14, 65);
+            const t6Div = pick(rng, [2, 3, 5]);
+            const t6Res = (t6Num % t6Div === 0) ? "True" : "False";
+
+            const t7Score = randInt(rng, 45, 98);
+            const t7Grade = t7Score >= 90 ? "Өте жақсы" : (t7Score >= 70 ? "Жақсы" : "Орташа");
+
+            const t8Price = randInt(rng, 4, 12) * 500; // 2000..6000
+            const t8Threshold = 3500;
+            const t8Final = t8Price >= t8Threshold ? Math.round(t8Price * 0.9) : t8Price;
+
+            const t9N = randInt(rng, 12, 25);
+            const t9Sum = (t9N * (t9N + 1)) / 2;
+
+            const t10K = randInt(rng, 3, 7);
+            const t10Count = randInt(rng, 4, 6);
+            const t10Limit = t10K * t10Count;
+            const t10Out = Array.from({ length: t10Count }, (_, i) => (i + 1) * t10K).join('\n');
+
+            const t11N = randInt(rng, 4, 7);
+            let t11Fact = 1;
+            for (let i = 1; i <= t11N; i++) t11Fact *= i;
+
+            const t12List = Array.from({ length: 5 }, () => randInt(rng, 10, 95));
+            const t12Max = Math.max(...t12List);
+
+            const t13Mul = randInt(rng, 2, 5);
+            const t13Add = randInt(rng, 3, 15);
+            const t13Arg = randInt(rng, 4, 12);
+            const t13Res = t13Arg * t13Mul + t13Add;
+
+            const t14List = Array.from({ length: 6 }, () => randInt(rng, 10, 80));
+            const t14Thresh = randInt(rng, 30, 55);
+            const t14Count = t14List.filter(x => x > t14Thresh).length;
+
+            return [
+                {
+                    moduleId: 1,
+                    moduleTitle: "1-бөлім: Кіріспе және print()",
+                    lessons: [
+                        {
+                            id: "t1",
+                            title: "1. Жеке сәлемдесу",
+                            difficulty: "Оңай",
+                            xp: 10,
+                            theory: `<p>Python тілінде экранға мәтін шығару үшін <code>print()</code> функциясы қолданылады. Мәтінді тырнақшаның (<code>"..."</code>) ішіне жазамыз.</p>`,
+                            example: `print("Сәлем, Қазақстан!")`,
+                            taskDesc: `Экранға дәл осылай: <code>Сәлем, ${t1City} ${t1Num}!</code> деген мәтінді шығаратын код жазыңыз.`,
+                            expectedOutput: `Сәлем, ${t1City} ${t1Num}!`,
+                            starterCode: `# Төменге print() функциясын жазыңыз\n`,
+                            hint: `print("Сәлем, ${t1City} ${t1Num}!")`,
+                            validate: (out) => out.trim() === `Сәлем, ${t1City} ${t1Num}!`
+                        },
+                        {
+                            id: "t2",
+                            title: "2. Екі жол шығару",
+                            difficulty: "Оңай",
+                            xp: 15,
+                            theory: `<p>Бірнеше жол мәтін шығару үшін <code>print()</code> функциясын бірнеше рет жаңа жолдан жазуға болады.</p>`,
+                            example: `print("Python")\nprint("2026")`,
+                            taskDesc: `Екі <code>print()</code> қолданып, бірінші жолға <code>${t2Word}</code>, екінші жолға <code>${t2Year}</code> санын шығарыңыз.`,
+                            expectedOutput: `${t2Word}\n${t2Year}`,
+                            starterCode: `# Екі print() жазыңыз\n`,
+                            hint: `print("${t2Word}")\nprint(${t2Year})`,
+                            validate: (out, code) => out.trim() === `${t2Word}\n${t2Year}` && (code.match(/print\s*\(/g) || []).length >= 2
+                        }
+                    ]
+                },
+                {
+                    moduleId: 2,
+                    moduleTitle: "2-бөлім: Айнымалылар мен математика",
+                    lessons: [
+                        {
+                            id: "t3",
+                            title: "3. Айнымалылар қосындысы",
+                            difficulty: "Оңай",
+                            xp: 20,
+                            theory: `<p><strong>Айнымалы</strong> — сандар мен мәтіндерді сақтайтын атау. Оған <code>=</code> таңбасымен мән береміз.</p>`,
+                            example: `a = 10\nb = 5\nprint(a + b)  # 15`,
+                            taskDesc: `<code>a = ${t3A}</code> және <code>b = ${t3B}</code> айнымалыларын құрып, олардың қосындысын (<code>${t3Sum}</code>) экранға шығарыңыз.`,
+                            expectedOutput: `${t3Sum}`,
+                            starterCode: `a = ${t3A}\nb = ${t3B}\n# Қосындысын шығарыңыз\n`,
+                            hint: `a = ${t3A}\nb = ${t3B}\nprint(a + b)`,
+                            validate: (out, code) => out.trim() === String(t3Sum) && code.includes("+")
+                        },
+                        {
+                            id: "t4",
+                            title: "4. Тіктөртбұрыш ауданы",
+                            difficulty: "Оңай",
+                            xp: 25,
+                            theory: `<p>Python-да көбейту амалы <code>*</code> таңбасымен жазылады. Тіктөртбұрыш ауданы = ені × биіктігі.</p>`,
+                            example: `en = 5\nbiik = 10\nprint(en * biik)  # 50`,
+                            taskDesc: `<code>en = ${t4W}</code> және <code>biik = ${t4H}</code> айнымалылары арқылы тіктөртбұрыш ауданын (<code>${t4Area}</code>) есептеп шығарыңыз.`,
+                            expectedOutput: `${t4Area}`,
+                            starterCode: `en = ${t4W}\nbiik = ${t4H}\n# Ауданды шығарыңыз\n`,
+                            hint: `en = ${t4W}\nbiik = ${t4H}\nprint(en * biik)`,
+                            validate: (out, code) => out.trim() === String(t4Area) && code.includes("*")
+                        }
+                    ]
+                },
+                {
+                    moduleId: 3,
+                    moduleTitle: "3-бөлім: Логика және салыстыру",
+                    lessons: [
+                        {
+                            id: "t5",
+                            title: "5. Санды салыстыру",
+                            difficulty: "Орташа",
+                            xp: 30,
+                            theory: `<p>Салыстыру операторлары (<code>&gt;</code>, <code>&lt;</code>, <code>==</code>) логикалық <code>True</code> немесе <code>False</code> нәтижесін қайтарады.</p>`,
+                            example: `x = 25\nprint(x > 20)  # True`,
+                            taskDesc: `<code>x = ${t5Val}</code> саны <code>${t5Limit}</code>-ден үлкен бе екенін <code>print(x > ${t5Limit})</code> арқылы тексеріп шығарыңыз.`,
+                            expectedOutput: `${t5Res}`,
+                            starterCode: `x = ${t5Val}\n# x > ${t5Limit} шартын шығарыңыз\n`,
+                            hint: `x = ${t5Val}\nprint(x > ${t5Limit})`,
+                            validate: (out, code) => out.trim() === t5Res && code.includes(">")
+                        },
+                        {
+                            id: "t6",
+                            title: "6. Бөлінгіштікті тексеру",
+                            difficulty: "Орташа",
+                            xp: 35,
+                            theory: `<p><code>%</code> операторы бөлуден қалған қалдықты табады. Егер <code>n % k == 0</code> болса, сан <code>k</code>-ға қалдықсыз бөлінеді.</p>`,
+                            example: `n = 12\nprint(n % 3 == 0)  # True`,
+                            taskDesc: `<code>n = ${t6Num}</code> саны <code>${t6Div}</code>-ге қалдықсыз бөліне ме? <code>print(n % ${t6Div} == 0)</code> арқылы нәтижені шығарыңыз.`,
+                            expectedOutput: `${t6Res}`,
+                            starterCode: `n = ${t6Num}\n# Бөлінгіштікті тексеріңіз\n`,
+                            hint: `n = ${t6Num}\nprint(n % ${t6Div} == 0)`,
+                            validate: (out, code) => out.trim() === t6Res && code.includes("%") && code.includes("==")
+                        }
+                    ]
+                },
+                {
+                    moduleId: 4,
+                    moduleTitle: "4-бөлім: Шартты операторлар (if / elif / else)",
+                    lessons: [
+                        {
+                            id: "t7",
+                            title: "7. Бағалау жүйесі",
+                            difficulty: "Орташа",
+                            xp: 40,
+                            theory: `<p>Бірнеше шартты ретімен тексеру үшін <code>if / elif / else</code> құрылымы қолданылады.</p>`,
+                            example: `b = 85\nif b >= 90:\n    print("Өте жақсы")\nelif b >= 70:\n    print("Жақсы")\nelse:\n    print("Орташа")`,
+                            taskDesc: `<code>ball = ${t7Score}</code> берілген. <code>if / elif / else</code> арқылы: <code>&gt;= 90</code> болса <code>Өте жақсы</code>, <code>&gt;= 70</code> болса <code>Жақсы</code>, әйтпесе <code>Орташа</code> деп шығарыңыз.`,
+                            expectedOutput: `${t7Grade}`,
+                            starterCode: `ball = ${t7Score}\n# if / elif / else жазыңыз\n`,
+                            hint: `ball = ${t7Score}\nif ball >= 90:\n    print("Өте жақсы")\nelif ball >= 70:\n    print("Жақсы")\nelse:\n    print("Орташа")`,
+                            validate: (out, code) => out.trim() === t7Grade && code.includes("if") && code.includes("elif")
+                        },
+                        {
+                            id: "t8",
+                            title: "8. Жеңілдік калькуляторы",
+                            difficulty: "Орташа",
+                            xp: 50,
+                            theory: `<p><code>if / else</code> арқылы бағаға байланысты 10% жеңілдік (<code>int(baga * 0.9)</code>) есептеуге болады.</p>`,
+                            example: `baga = 4000\nif baga >= 3500:\n    print(int(baga * 0.9))\nelse:\n    print(baga)`,
+                            taskDesc: `Билет бағасы <code>baga = ${t8Price}</code>. Егер баға <code>${t8Threshold}</code> теңгеден кем болмаса (<code>&gt;= ${t8Threshold}</code>), 10% жеңілдікпен <code>int(baga * 0.9)</code>, әйтпесе <code>baga</code>-ның өзін шығарыңыз.`,
+                            expectedOutput: `${t8Final}`,
+                            starterCode: `baga = ${t8Price}\n# if / else арқылы соңғы бағаны шығарыңыз\n`,
+                            hint: `baga = ${t8Price}\nif baga >= ${t8Threshold}:\n    print(int(baga * 0.9))\nelse:\n    print(baga)`,
+                            validate: (out, code) => out.trim() === String(t8Final) && code.includes("if")
+                        }
+                    ]
+                },
+                {
+                    moduleId: 5,
+                    moduleTitle: "5-бөлім: Циклдер (for және while)",
+                    lessons: [
+                        {
+                            id: "t9",
+                            title: "9. 1-ден N-ге дейінгі қосынды",
+                            difficulty: "Қиын",
+                            xp: 55,
+                            theory: `<p><code>for i in range(1, n + 1):</code> циклі 1-ден <code>n</code>-ге дейінгі барлық сандарды аралап өтеді.</p>`,
+                            example: `s = 0\nfor i in range(1, 6):\n    s += i\nprint(s)  # 15`,
+                            taskDesc: `<code>for</code> циклі арқылы 1-ден <code>${t9N}</code>-ке дейінгі (<code>${t9N}</code>-ді қоса) барлық сандардың қосындысын (<code>${t9Sum}</code>) тауып шығарыңыз.`,
+                            expectedOutput: `${t9Sum}`,
+                            starterCode: `s = 0\n# 1-ден ${t9N}-ке дейінгі қосындыны табыңыз\n`,
+                            hint: `s = 0\nfor i in range(1, ${t9N + 1}):\n    s += i\nprint(s)`,
+                            validate: (out, code) => out.trim() === String(t9Sum) && (code.includes("for") || code.includes("while"))
+                        },
+                        {
+                            id: "t10",
+                            title: "10. Еселік сандар",
+                            difficulty: "Қиын",
+                            xp: 65,
+                            theory: `<p><code>range(start, stop, step)</code> функциясындағы 3-параметр — қадам (step).</p>`,
+                            example: `for i in range(3, 13, 3):\n    print(i)  # 3, 6, 9, 12`,
+                            taskDesc: `Цикл арқылы <code>${t10K}</code>-тен <code>${t10Limit}</code>-ке дейінгі <code>${t10K}</code>-ге еселік сандарды жаңа жолдан шығарыңыз.`,
+                            expectedOutput: t10Out,
+                            starterCode: `# ${t10K}-ге еселік сандарды ${t10Limit}-ке дейін шығарыңыз\n`,
+                            hint: `for i in range(${t10K}, ${t10Limit + 1}, ${t10K}):\n    print(i)`,
+                            validate: (out, code) => out.trim() === t10Out && (code.includes("for") || code.includes("while"))
+                        },
+                        {
+                            id: "t11",
+                            title: "11. while циклімен факториал",
+                            difficulty: "Қиын",
+                            xp: 75,
+                            theory: `<p><code>while</code> циклі шарт ақиқат болғанша қайталанады. Факториал (<code>n!</code>) — 1-ден <code>n</code>-ге дейінгі сандардың көбейтіндісі.</p>`,
+                            example: `n = 4\nres = 1\ni = 1\nwhile i <= n:\n    res *= i\n    i += 1\nprint(res)  # 24`,
+                            taskDesc: `<code>while</code> циклін қолданып, <code>${t11N}!</code> (<code>${t11N}</code> факториалын — <code>${t11Fact}</code>) есептеп шығарыңыз.`,
+                            expectedOutput: `${t11Fact}`,
+                            starterCode: `n = ${t11N}\nres = 1\ni = 1\n# while циклін жазыңыз\n`,
+                            hint: `n = ${t11N}\nres = 1\ni = 1\nwhile i <= n:\n    res *= i\n    i += 1\nprint(res)`,
+                            validate: (out, code) => out.trim() === String(t11Fact) && code.includes("while")
+                        }
+                    ]
+                },
+                {
+                    moduleId: 6,
+                    moduleTitle: "6-бөлім: Тізімдер және Функциялар (list & def)",
+                    lessons: [
+                        {
+                            id: "t12",
+                            title: "12. Тізімдегі ең үлкен сан",
+                            difficulty: "Өте қиын",
+                            xp: 80,
+                            theory: `<p><strong>Тізім (list)</strong> бірнеше мәнді сақтайды. Ең үлкен элементті <code>max()</code> функциясымен немесе циклмен табуға болады.</p>`,
+                            example: `nums = [4, 19, 2]\nprint(max(nums))  # 19`,
+                            taskDesc: `<code>sandar = [${t12List.join(", ")}]</code> тізімінен ең үлкен санды (<code>${t12Max}</code>) тауып шығарыңыз.`,
+                            expectedOutput: `${t12Max}`,
+                            starterCode: `sandar = [${t12List.join(", ")}]\n# Ең үлкен санды шығарыңыз\n`,
+                            hint: `sandar = [${t12List.join(", ")}]\nprint(max(sandar))`,
+                            validate: (out, code) => out.trim() === String(t12Max) && code.includes("sandar")
+                        },
+                        {
+                            id: "t13",
+                            title: "13. Өз функцияңды құр",
+                            difficulty: "Өте қиын",
+                            xp: 90,
+                            theory: `<p>Функция <code>def</code> сөзімен анықталып, нәтижені <code>return</code> арқылы қайтарады.</p>`,
+                            example: `def esepte(x):\n    return x * 2 + 5\n\nprint(esepte(4))  # 13`,
+                            taskDesc: `<code>x * ${t13Mul} + ${t13Add}</code> өрнегін қайтаратын <code>def esepte(x):</code> функциясын жазып, <code>print(esepte(${t13Arg}))</code> арқылы <code>${t13Res}</code> шығарыңыз.`,
+                            expectedOutput: `${t13Res}`,
+                            starterCode: `def esepte(x):\n    # return жазыңыз\n    pass\n\nprint(esepte(${t13Arg}))\n`,
+                            hint: `def esepte(x):\n    return x * ${t13Mul} + ${t13Add}\n\nprint(esepte(${t13Arg}))`,
+                            validate: (out, code) => out.trim() === String(t13Res) && code.includes("def") && code.includes("esepte") && code.includes("return")
+                        },
+                        {
+                            id: "t14",
+                            title: "14. Қорытынды миссия: Тізімді сүзу",
+                            difficulty: "Өте қиын",
+                            xp: 100,
+                            theory: `<p>Функция ішінде тізімді <code>for</code> циклімен тексеріп, белгілі бір шартқа сай элементтер санын есептеуге болады.</p>`,
+                            example: `def sana(tizim, shek):\n    c = 0\n    for x in tizim:\n        if x > shek:\n            c += 1\n    return c`,
+                            taskDesc: `<code>def sana(tizim, shek):</code> функциясын жазыңыз: ол <code>tizim</code> ішіндегі <code>shek</code>-тен үлкен (<code>&gt; shek</code>) сандардың санын қайтарсын. <code>[${t14List.join(", ")}]</code> тізімі мен <code>${t14Thresh}</code> шегі үшін нәтижені (<code>${t14Count}</code>) шығарыңыз.`,
+                            expectedOutput: `${t14Count}`,
+                            starterCode: `def sana(tizim, shek):\n    # Кодыңызды осында жазыңыз\n    pass\n\nprint(sana([${t14List.join(", ")}], ${t14Thresh}))\n`,
+                            hint: `def sana(tizim, shek):\n    c = 0\n    for x in tizim:\n        if x > shek:\n            c += 1\n    return c\n\nprint(sana([${t14List.join(", ")}], ${t14Thresh}))`,
+                            validate: (out, code) => out.trim() === String(t14Count) && code.includes("def") && code.includes("sana") && code.includes("return")
+                        }
+                    ]
+                }
+            ];
+        }
+
+        // ============================================================
+        // 2. 5 RANKS & 6 ACHIEVEMENT BADGES
+        // ============================================================
+        const RANKS = [
+            { minXP: 520, name: "Код данышпаны", icon: "👑", color: "text-amber-400" },
+            { minXP: 350, name: "Алгоритм сәулетшісі", icon: "🏛️", color: "text-purple-400" },
+            { minXP: 200, name: "Python шебері", icon: "🐍", color: "text-emerald-400" },
+            { minXP: 60,  name: "Код іздеуші", icon: "🧭", color: "text-indigo-400" },
+            { minXP: 0,   name: "Жас бағдарламашы", icon: "🌱", color: "text-slate-300" }
+        ];
+
+        const BADGES = [
+            { id: "b1", icon: "🚀", title: "Алғашқы қадам", desc: "Алғашқы тапсырманы орындау", check: s => s.completedTasks.length >= 1 },
+            { id: "b2", icon: "📘", title: "1-бөлім шебері", desc: "1-бөлімді толық аяқтау", check: s => s.completedTasks.includes("t1") && s.completedTasks.includes("t2") },
+            { id: "b3", icon: "⚡", title: "100+ XP иегері", desc: "100 XP немесе одан көп жинау", check: s => s.xp >= 100 },
+            { id: "b4", icon: "🛡️", title: "Адал оқушы", desc: "0 бұзушылықпен 3+ тапсырма орындау", check: s => s.completedTasks.length >= 3 && (s.violations || 0) === 0 },
+            { id: "b5", icon: "🔄", title: "Цикл батыры", desc: "5-бөлімді толық аяқтау", check: s => s.completedTasks.includes("t9") && s.completedTasks.includes("t10") && s.completedTasks.includes("t11") },
+            { id: "b6", icon: "🏆", title: "PyQazaq Чемпионы", desc: "Барлық 14 тапсырманы аяқтау", check: s => s.completedTasks.length === 14 }
+        ];
+
+        function getRank(xp) {
+            return RANKS.find(r => xp >= r.minXP) || RANKS[RANKS.length - 1];
+        }
+
+        function getDifficultyStyle(diff) {
+            if (diff === "Оңай") return "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+            if (diff === "Орташа") return "bg-amber-500/15 text-amber-300 border border-amber-500/30";
+            if (diff === "Қиын") return "bg-orange-500/15 text-orange-300 border border-orange-500/30";
+            return "bg-rose-500/15 text-rose-300 border border-rose-500/30";
+        }
+
+        // ============================================================
+        // 3. STATE & FIREBASE (WITH IMMEDIATE IN-MEMORY FALLBACK)
+        // ============================================================
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'pyqazaq-prod';
+        let db = null;
+        let auth = null;
+        let firebaseReady = false;
+
+        let currentCurriculum = buildCurriculumForSeed(2026);
+        let ALL_LESSONS = [];
+        let currentStudent = null;
+        let currentVariantCode = "2026";
+        let currentLessonIndex = 0;
+
+        let safeWindowFallbackActive = false;
+        let watermarkTimer = null;
+        let toastTimer = null;
+        let cursorLeaveTimer = null;
+
+        let allStudents = [
+            { id: "demo_1", name: "Айсұлтан Берік", className: "8А", xp: 375, violations: 0, completedTasks: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10"] },
+            { id: "demo_2", name: "Медина Серікқызы", className: "10Б", xp: 175, violations: 0, completedTasks: ["t1","t2","t3","t4","t5","t6","t7"] },
+            { id: "demo_3", name: "Нұрлан Қайрат", className: "9А", xp: 70, violations: 1, completedTasks: ["t1","t2","t3","t4"] }
+        ];
+
+        function rebuildFlatLessons(seedNum) {
+            currentCurriculum = buildCurriculumForSeed(seedNum);
+            ALL_LESSONS = [];
+            currentCurriculum.forEach(mod => {
+                mod.lessons.forEach(lesson => {
+                    ALL_LESSONS.push({ ...lesson, moduleId: mod.moduleId, moduleTitle: mod.moduleTitle });
+                });
+            });
+        }
+
+        async function initFirebase() {
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    firebaseReady = true;
+                    const studentsCol = collection(db, 'artifacts', appId, 'public', 'data', 'students');
+                    onSnapshot(
+                        studentsCol,
+                        (snapshot) => {
+                            const list = [];
+                            snapshot.forEach(docSnap => list.push({ id: docSnap.id, ...docSnap.data() }));
+                            if (list.length > 0) {
+                                list.sort((a, b) => (b.xp || 0) - (a.xp || 0));
+                                allStudents = list;
+                                if (currentStudent) {
+                                    const found = allStudents.find(s => s.id === currentStudent.id);
+                                    if (found) {
+                                        currentStudent = {
+                                            ...found,
+                                            completedTasks: found.completedTasks || [],
+                                            violations: found.violations || 0
+                                        };
+                                        updateHeaderUI();
+                                        renderCurriculum();
+                                    }
+                                }
+                                if (!document.getElementById('leaderboardModal').classList.contains('hidden')) {
+                                    renderLeaderboard();
+                                }
+                            }
+                        },
+                        (err) => console.warn("Firestore listener warning:", err)
+                    );
+                }
+            } catch (err) {
+                console.warn("Firebase offline fallback active:", err);
+                firebaseReady = false;
+            }
+        }
+
+        async function saveStudent(student) {
+            const idx = allStudents.findIndex(s => s.id === student.id);
+            if (idx >= 0) allStudents[idx] = { ...student };
+            else allStudents.push({ ...student });
+            allStudents.sort((a, b) => (b.xp || 0) - (a.xp || 0));
+
+            if (!firebaseReady || !auth || !auth.currentUser) return;
+            try {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'students', student.id);
+                await setDoc(ref, {
+                    name: student.name,
+                    className: student.className || "",
+                    xp: student.xp || 0,
+                    violations: student.violations || 0,
+                    completedTasks: student.completedTasks || [],
+                    rank: getRank(student.xp || 0).name,
+                    updatedAt: Date.now()
+                }, { merge: true });
+            } catch (err) {
+                console.warn("Cloud save skipped:", err);
+            }
+        }
+
+        // ============================================================
+        // 4. LOGIN / LOGOUT
+        // ============================================================
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nameVal = document.getElementById('studentNameInput').value.trim();
+            const classVal = document.getElementById('studentClassInput').value.trim();
+            const errBox = document.getElementById('loginError');
+
+            if (nameVal.length < 2) {
+                errBox.textContent = "Аты-жөніңізді кемінде 2 әріптен тұратын етіп енгізіңіз.";
+                errBox.classList.remove('hidden');
+                return;
+            }
+            errBox.classList.add('hidden');
+
+            const normalizedKey = `${nameVal.toLowerCase()}_${classVal.toLowerCase()}`;
+            const seedNum = hashString(normalizedKey);
+            currentVariantCode = String(seedNum % 9000 + 1000);
+            const id = 'stu_' + seedNum.toString(36);
+
+            rebuildFlatLessons(seedNum);
+
+            const existing = allStudents.find(s => s.id === id);
+            if (existing) {
+                currentStudent = {
+                    ...existing,
+                    completedTasks: existing.completedTasks || [],
+                    violations: existing.violations || 0
+                };
+            } else {
+                currentStudent = {
+                    id,
+                    name: nameVal,
+                    className: classVal,
+                    xp: 0,
+                    violations: 0,
+                    completedTasks: []
+                };
+                await saveStudent(currentStudent);
+            }
+
+            safeWindowFallbackActive = false;
+            document.getElementById('loginModal').classList.add('hidden');
+            startWatermark();
+            updateHeaderUI();
+            renderCurriculum();
+            loadLesson(0);
+
+            // Mechanism #1: Show Mandatory Fullscreen Lock Overlay
+            showFullscreenLockOverlay(false);
+        });
+
+        window.logoutStudent = function() {
+            currentStudent = null;
+            safeWindowFallbackActive = false;
+            stopWatermark();
+            deactivateSecurityShield();
+            document.getElementById('fullscreenLockOverlay').classList.add('hidden');
+            document.getElementById('cursorLeaveOverlay').classList.add('hidden');
+            document.getElementById('mainWorkspace').classList.remove('security-blurred');
+            if (document.fullscreenElement) {
+                document.exitFullscreen().catch(() => {});
+            }
+            document.getElementById('studentNameInput').value = "";
+            document.getElementById('studentClassInput').value = "";
+            document.getElementById('loginModal').classList.remove('hidden');
+        };
+
+        // ============================================================
+        // 5. UI RENDERING (CURRICULUM, LESSON, HEADER)
+        // ============================================================
+        function updateHeaderUI() {
+            if (!currentStudent) return;
+            const rank = getRank(currentStudent.xp);
+            const fullName = currentStudent.className
+                ? `${currentStudent.name} (${currentStudent.className})`
+                : currentStudent.name;
+
+            document.getElementById('navStudentName').textContent = fullName;
+            document.getElementById('navXP').textContent = `${currentStudent.xp} XP`;
+            document.getElementById('navRankIcon').textContent = rank.icon;
+            document.getElementById('navRankName').textContent = rank.name;
+
+            const done = currentStudent.completedTasks.length;
+            const total = ALL_LESSONS.length;
+            const pct = Math.round((done / total) * 100);
+            document.getElementById('navProgressText').textContent = `${done} / ${total}`;
+            document.getElementById('navProgressBar').style.width = `${pct}%`;
+
+            const vCount = currentStudent.violations || 0;
+            const vBadge = document.getElementById('navViolationCount');
+            const secBox = document.getElementById('navSecurityBadge');
+            vBadge.textContent = `${vCount}`;
+            if (vCount > 0) {
+                secBox.classList.remove('bg-emerald-500/10', 'border-emerald-500/30');
+                secBox.classList.add('bg-rose-500/15', 'border-rose-500/40');
+                vBadge.classList.add('text-rose-300', 'font-bold');
+            } else {
+                secBox.classList.add('bg-emerald-500/10', 'border-emerald-500/30');
+                secBox.classList.remove('bg-rose-500/15', 'border-rose-500/40');
+                vBadge.classList.remove('text-rose-300', 'font-bold');
+            }
+        }
+
+        function renderCurriculum() {
+            const container = document.getElementById('curriculumList');
+            container.innerHTML = "";
+
+            currentCurriculum.forEach(mod => {
+                const modDiv = document.createElement('div');
+                modDiv.className = "space-y-1.5";
+
+                const modTitle = document.createElement('div');
+                modTitle.className = "text-xs font-bold text-slate-400 px-2 pt-1";
+                modTitle.textContent = mod.moduleTitle;
+                modDiv.appendChild(modTitle);
+
+                mod.lessons.forEach(lesson => {
+                    const globalIdx = ALL_LESSONS.findIndex(l => l.id === lesson.id);
+                    const isDone = currentStudent && currentStudent.completedTasks.includes(lesson.id);
+                    const isActive = globalIdx === currentLessonIndex;
+
+                    const btn = document.createElement('button');
+                    btn.onclick = () => {
+                        loadLesson(globalIdx);
+                        closeMobileSidebar();
+                    };
+                    btn.className = `w-full text-left px-3 py-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${
+                        isActive
+                            ? 'bg-indigo-600/20 border-indigo-500/60 text-white'
+                            : 'bg-slate-900/50 border-slate-800/80 text-slate-300 hover:bg-slate-800/70'
+                    }`;
+
+                    btn.innerHTML = `
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-xs shrink-0">${isDone ? '✅' : '○'}</span>
+                            <span class="text-xs font-medium truncate">${lesson.title}</span>
+                        </div>
+                        <span class="text-[10px] font-bold shrink-0 px-1.5 py-0.5 rounded ${
+                            isDone ? 'text-emerald-400 bg-emerald-500/10' : 'text-amber-400 bg-amber-500/10'
+                        }">+${lesson.xp} XP</span>
+                    `;
+                    modDiv.appendChild(btn);
+                });
+
+                container.appendChild(modDiv);
+            });
+        }
+
+        function loadLesson(index) {
+            if (index < 0 || index >= ALL_LESSONS.length) return;
+            currentLessonIndex = index;
+            const lesson = ALL_LESSONS[index];
+            const isDone = currentStudent && currentStudent.completedTasks.includes(lesson.id);
+
+            document.getElementById('lessonModuleTag').textContent = lesson.moduleTitle.split(':')[0];
+            const diffEl = document.getElementById('lessonDifficultyTag');
+            diffEl.textContent = lesson.difficulty;
+            diffEl.className = `text-xs font-semibold px-2.5 py-1 rounded-lg ${getDifficultyStyle(lesson.difficulty)}`;
+
+            document.getElementById('lessonXpTag').textContent = `+${lesson.xp} XP`;
+            document.getElementById('lessonVariantBadge').textContent = `🎲 Жеке нұсқа #${currentVariantCode}`;
+
+            const compBadge = document.getElementById('lessonCompletedBadge');
+            if (isDone) {
+                compBadge.classList.remove('hidden');
+                compBadge.classList.add('inline-flex');
+            } else {
+                compBadge.classList.add('hidden');
+                compBadge.classList.remove('inline-flex');
+            }
+
+            document.getElementById('lessonTitle').textContent = lesson.title;
+            document.getElementById('lessonTheory').innerHTML = lesson.theory;
+            document.getElementById('lessonExample').textContent = lesson.example;
+            document.getElementById('lessonTaskDesc').innerHTML = lesson.taskDesc;
+            document.getElementById('lessonExpectedOutput').textContent = lesson.expectedOutput;
+
+            const hintBox = document.getElementById('lessonHintBox');
+            hintBox.textContent = lesson.hint;
+            hintBox.classList.add('hidden');
+
+            codeEditor.value = lesson.starterCode;
+            updateLineNumbers();
+            hideFeedback();
+            clearConsole();
+
+            document.getElementById('prevLessonBtn').disabled = (index === 0);
+            document.getElementById('nextLessonBtn').disabled = (index === ALL_LESSONS.length - 1);
+
+            renderCurriculum();
+        }
+
+        window.navigateLesson = (delta) => loadLesson(currentLessonIndex + delta);
+        window.toggleHint = () => document.getElementById('lessonHintBox').classList.toggle('hidden');
+        window.resetCode = () => {
+            codeEditor.value = ALL_LESSONS[currentLessonIndex].starterCode;
+            updateLineNumbers();
+            hideFeedback();
+        };
+        window.clearConsole = () => {
+            document.getElementById('outputConsole').innerHTML =
+                '<span class="text-slate-500">Кодты орындау үшін «Іске қосу және тексеру» батырмасын басыңыз...</span>';
+        };
+
+        // ============================================================
+        // 6. CODE EDITOR (LINE NUMBERS & TAB)
+        // ============================================================
+        const codeEditor = document.getElementById('codeEditor');
+        const lineNumbers = document.getElementById('lineNumbers');
+
+        function updateLineNumbers() {
+            const lines = codeEditor.value.split('\n').length;
+            let html = '';
+            for (let i = 1; i <= Math.max(lines, 1); i++) html += i + '<br>';
+            lineNumbers.innerHTML = html;
+        }
+
+        codeEditor.addEventListener('input', updateLineNumbers);
+        codeEditor.addEventListener('scroll', () => { lineNumbers.scrollTop = codeEditor.scrollTop; });
+        codeEditor.addEventListener('keydown', (e) => {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                const s = codeEditor.selectionStart;
+                const end = codeEditor.selectionEnd;
+                codeEditor.value = codeEditor.value.substring(0, s) + "    " + codeEditor.value.substring(end);
+                codeEditor.selectionStart = codeEditor.selectionEnd = s + 4;
+                updateLineNumbers();
+            }
+        });
+
+        // ============================================================
+        // 7. SKULPT PYTHON 3 RUNNER & KAZAKH ERROR TRANSLATION
+        // ============================================================
+        function translateError(errStr) {
+            if (errStr.includes("SyntaxError")) return "Синтаксистік қате (SyntaxError): тырнақша, жақша немесе қос нүктені (:) тексеріңіз.";
+            if (errStr.includes("NameError")) return "Атау қатесі (NameError): айнымалы немесе функция атауы қате жазылған.";
+            if (errStr.includes("IndentationError")) return "Шегініс қатесі (IndentationError): if, for, while немесе def ішіндегі код 4 бос орынмен (Tab) жазылуы керек.";
+            if (errStr.includes("TypeError")) return "Тип қатесі (TypeError): сәйкес келмейтін деректер типтерін бірге қолдануға болмайды.";
+            if (errStr.includes("ZeroDivisionError")) return "Нөлге бөлу қатесі (ZeroDivisionError): санды 0-ге бөлуге болмайды.";
+            return "Қате орын алды: " + errStr;
+        }
+
+        window.runCode = function(isSubmit) {
+            const code = codeEditor.value;
+            const consoleEl = document.getElementById('outputConsole');
+            let outputBuffer = "";
+
+            consoleEl.textContent = "";
+            hideFeedback();
+
+            if (typeof Sk === 'undefined') {
+                consoleEl.innerHTML = '<span class="text-rose-400">Python интерпретаторы жүктелмеді. Интернетті тексеріңіз.</span>';
+                return;
+            }
+
+            Sk.configure({
+                output: (text) => {
+                    outputBuffer += text;
+                    consoleEl.textContent = outputBuffer;
+                },
+                read: (x) => {
+                    if (Sk.builtinFiles === undefined || Sk.builtinFiles["files"][x] === undefined) {
+                        throw "File not found: '" + x + "'";
+                    }
+                    return Sk.builtinFiles["files"][x];
+                },
+                execLimit: 3000
+            });
+
+            Sk.misceval.asyncToPromise(() => Sk.importMainWithBody("<stdin>", false, code, true))
+                .then(() => {
+                    if (!outputBuffer.trim()) {
+                        consoleEl.innerHTML = '<span class="text-slate-400">(Нәтиже бос — print() қолдандыңыз ба?)</span>';
+                    }
+                    if (isSubmit) verifySolution(outputBuffer, code);
+                })
+                .catch((err) => {
+                    const errStr = err.toString();
+                    consoleEl.innerHTML = `<span class="text-rose-400 font-semibold">${translateError(errStr)}</span>\n<span class="text-slate-500 text-xs">${errStr}</span>`;
+                    if (isSubmit) showFeedback(false, "Кодта қате бар. Консольдегі түсіндірмені оқып түзетіңіз.");
+                });
+        };
+
+        async function verifySolution(output, code) {
+            const lesson = ALL_LESSONS[currentLessonIndex];
+            if (lesson.validate(output, code)) {
+                const alreadyDone = currentStudent && currentStudent.completedTasks.includes(lesson.id);
+                if (currentStudent && !alreadyDone) {
+                    currentStudent.completedTasks.push(lesson.id);
+                    currentStudent.xp += lesson.xp;
+                    await saveStudent(currentStudent);
+                    updateHeaderUI();
+                    renderCurriculum();
+
+                    const compBadge = document.getElementById('lessonCompletedBadge');
+                    compBadge.classList.remove('hidden');
+                    compBadge.classList.add('inline-flex');
+
+                    showFeedback(true, `Жарайсың! Дұрыс орындалды! +${lesson.xp} XP қосылды! 🎉`);
+                    if (typeof confetti === 'function') {
+                        confetti({ particleCount: 75, spread: 70, origin: { y: 0.6 } });
+                    }
+                } else {
+                    showFeedback(true, `Тамаша! Тапсырма дұрыс орындалды (бұл тапсырманың XP балы бұрын берілген).`);
+                }
+            } else {
+                showFeedback(false, `Нәтиже күтілгендей емес. Жеке нұсқадағы (#${currentVariantCode}) мәндерді тексеріңіз.`);
+            }
+        }
+
+        function showFeedback(ok, msg) {
+            const banner = document.getElementById('feedbackBanner');
+            const text = document.getElementById('feedbackText');
+            const nextBtn = document.getElementById('feedbackNextBtn');
+
+            banner.className = `px-4 py-3 border-t text-sm font-medium flex items-center justify-between gap-3 ${
+                ok ? 'bg-emerald-950/60 border-emerald-700/60 text-emerald-300' : 'bg-rose-950/60 border-rose-700/60 text-rose-300'
+            }`;
+            text.innerHTML = `<span>${ok ? '✅' : '❌'}</span><span>${msg}</span>`;
+            if (ok && currentLessonIndex < ALL_LESSONS.length - 1) nextBtn.classList.remove('hidden');
+            else nextBtn.classList.add('hidden');
+        }
+
+        function hideFeedback() {
+            document.getElementById('feedbackBanner').classList.add('hidden');
+        }
+
+        // ============================================================
+        // 8. MODALS (LEADERBOARD & PROFILE/BADGES)
+        // ============================================================
+        window.toggleModal = (id, show) => {
+            const el = document.getElementById(id);
+            if (show) el.classList.remove('hidden');
+            else el.classList.add('hidden');
+        };
+
+        window.openLeaderboardModal = () => {
+            renderLeaderboard();
+            toggleModal('leaderboardModal', true);
+        };
+
+        function renderLeaderboard() {
+            const container = document.getElementById('leaderboardContent');
+            if (!allStudents.length) {
+                container.innerHTML = '<div class="text-center text-slate-400 py-8">Әзірге оқушылар жоқ.</div>';
+                return;
+            }
+            container.innerHTML = allStudents.map((stu, idx) => {
+                const isMe = currentStudent && stu.id === currentStudent.id;
+                const rankObj = getRank(stu.xp || 0);
+                const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+                const tasksCount = (stu.completedTasks || []).length;
+                const vCount = stu.violations || 0;
+                const secBadge = vCount === 0
+                    ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">🛡️ Таза</span>`
+                    : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30">⚠️ ${vCount} бұзушылық</span>`;
+
+                return `
+                    <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl border ${
+                        isMe ? 'bg-indigo-600/20 border-indigo-500/60' : 'bg-slate-950/70 border-slate-800'
+                    }">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center font-bold text-sm shrink-0">${medal}</div>
+                            <div class="min-w-0">
+                                <div class="font-bold text-sm text-white truncate flex flex-wrap items-center gap-1.5">
+                                    <span>${stu.name}</span>
+                                    ${stu.className ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${stu.className}</span>` : ''}
+                                    ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white">Сен</span>' : ''}
+                                    ${secBadge}
+                                </div>
+                                <div class="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
+                                    <span>${rankObj.icon} ${rankObj.name}</span>
+                                    <span>•</span>
+                                    <span>${tasksCount}/${ALL_LESSONS.length} тапсырма</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="font-extrabold text-amber-400 text-sm sm:text-base shrink-0">${stu.xp || 0} XP</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.openProfileModal = () => {
+            if (!currentStudent) return;
+            const rank = getRank(currentStudent.xp);
+            const done = currentStudent.completedTasks.length;
+            const pct = Math.round((done / ALL_LESSONS.length) * 100);
+
+            const badgesHtml = BADGES.map(b => {
+                const unlocked = b.check(currentStudent);
+                return `
+                    <div class="p-3.5 rounded-xl border flex items-center gap-3 ${
+                        unlocked ? 'bg-slate-800/70 border-amber-500/40' : 'bg-slate-950/60 border-slate-800/70 opacity-45 grayscale'
+                    }">
+                        <div class="text-2xl">${b.icon}</div>
+                        <div>
+                            <div class="text-xs font-bold ${unlocked ? 'text-white' : 'text-slate-400'}">${b.title}</div>
+                            <div class="text-[11px] text-slate-400">${b.desc}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('profileContent').innerHTML = `
+                <div class="bg-slate-950 border border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <div class="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-700 flex items-center justify-center text-3xl">${rank.icon}</div>
+                        <div>
+                            <div class="text-lg font-extrabold text-white">${currentStudent.name} ${currentStudent.className ? `(${currentStudent.className})` : ''}</div>
+                            <div class="text-sm font-semibold ${rank.color}">${rank.name}</div>
+                            <div class="text-xs font-mono text-cyan-400 mt-0.5">🎲 Жеке нұсқа #${currentVariantCode}</div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-2xl font-extrabold text-amber-400">${currentStudent.xp} XP</div>
+                        <div class="text-xs text-slate-400">Орындалды: ${done} / ${ALL_LESSONS.length} (${pct}%)</div>
+                        <div class="mt-1 text-xs font-bold ${(currentStudent.violations || 0) === 0 ? 'text-emerald-400' : 'text-rose-400'}">
+                            ${(currentStudent.violations || 0) === 0 ? '🛡️ Қауіпсіздік: Таза' : `⚠️ Бұзушылықтар: ${currentStudent.violations}`}
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-slate-300 mb-3">Марапат белгілері (6 Badges)</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${badgesHtml}</div>
+                </div>
+            `;
+            toggleModal('profileModal', true);
+        };
+
+        // ============================================================
+        // 9. MOBILE SIDEBAR
+        // ============================================================
+        const sidebar = document.getElementById('curriculumSidebar');
+        const backdrop = document.getElementById('sidebarBackdrop');
+        const openMobileSidebar = () => { sidebar.classList.remove('-translate-x-full'); backdrop.classList.remove('hidden'); };
+        const closeMobileSidebar = () => { sidebar.classList.add('-translate-x-full'); backdrop.classList.add('hidden'); };
+
+        document.getElementById('mobileMenuBtn').addEventListener('click', openMobileSidebar);
+        document.getElementById('closeSidebarBtn').addEventListener('click', closeMobileSidebar);
+        backdrop.addEventListener('click', closeMobileSidebar);
+
+        // ============================================================
+        // 10. MAXIMUM ANTI-SCREENSHOT & ANTI-CHEAT SECURITY
+        // ============================================================
+        function showToast(msg) {
+            const toast = document.getElementById('securityToast');
+            document.getElementById('securityToastText').textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+        }
+
+        async function recordViolation(reason) {
+            if (!currentStudent) return;
+            currentStudent.violations = (currentStudent.violations || 0) + 1;
+            updateHeaderUI();
+            showToast(`${reason} (Бұзушылық: ${currentStudent.violations})`);
+            await saveStudent(currentStudent);
+        }
+
+        function activateSecurityShield(reason) {
+            if (!currentStudent) return;
+            document.getElementById('mainWorkspace').classList.add('security-blurred');
+            document.getElementById('shieldReasonText').textContent = reason;
+            document.getElementById('securityShieldOverlay').classList.remove('hidden');
+        }
+
+        window.deactivateSecurityShield = function() {
+            document.getElementById('securityShieldOverlay').classList.add('hidden');
+            if (document.getElementById('fullscreenLockOverlay').classList.contains('hidden')) {
+                document.getElementById('mainWorkspace').classList.remove('security-blurred');
+            }
+        };
+
+        // --- Mechanism #1: Mandatory Fullscreen Mode ---
+        function showFullscreenLockOverlay(wasExited) {
+            if (!currentStudent) return;
+            document.getElementById('mainWorkspace').classList.add('security-blurred');
+            document.getElementById('fsOverlayIcon').textContent = wasExited ? "⚠️" : "🔒";
+            document.getElementById('fsOverlayTitle').textContent = wasExited
+                ? "Толық экран режимінен шықтыңыз!"
+                : "Тапсырмаларды ашу үшін толық экран режимін қосыңыз";
+            document.getElementById('fsOverlayDesc').textContent = wasExited
+                ? "Толық экраннан шығу қауіпсіздік бұзушылығы ретінде тіркелді. Тапсырманы жалғастыру үшін қайта қосыңыз."
+                : "Қауіпсіздік талаптарына сай тапсырмалар тек толық экран режимінде орындалады.";
+            document.getElementById('fullscreenLockOverlay').classList.remove('hidden');
+        }
+
+        window.enterMandatoryFullscreen = async function() {
+            try {
+                await document.documentElement.requestFullscreen();
+                document.getElementById('fullscreenLockOverlay').classList.add('hidden');
+                document.getElementById('mainWorkspace').classList.remove('security-blurred');
+            } catch (err) {
+                // Graceful fallback if sandboxed iframe blocks fullscreen
+                document.getElementById('fallbackWindowBtn').classList.remove('hidden');
+                showToast("Браузер толық экранға шектеу қойды. Қорғалған терезе режимін таңдаңыз.");
+            }
+        };
+
+        window.enterSafeWindowFallback = function() {
+            safeWindowFallbackActive = true;
+            document.getElementById('fullscreenLockOverlay').classList.add('hidden');
+            document.getElementById('mainWorkspace').classList.remove('security-blurred');
+            showToast("Қорғалған терезе режимі қосылды 🛡️");
+        };
+
+        window.toggleFullscreen = () => {
+            if (!document.fullscreenElement) {
+                enterMandatoryFullscreen();
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        };
+
+        document.addEventListener('fullscreenchange', () => {
+            const btnText = document.getElementById('fullscreenBtnText');
+            if (btnText) btnText.textContent = document.fullscreenElement ? "Толық экранда" : "Толық экран";
+
+            if (currentStudent && !document.fullscreenElement && !safeWindowFallbackActive) {
+                recordViolation("Толық экран режимінен шығу");
+                showFullscreenLockOverlay(true);
+            }
+        });
+
+        // --- Mechanism #2: Hide on Cursor Leave ---
+        document.addEventListener('mouseleave', () => {
+            if (!currentStudent) return;
+            document.getElementById('taskPane').classList.add('security-blurred');
+            document.getElementById('cursorLeaveOverlay').classList.remove('hidden');
+
+            clearTimeout(cursorLeaveTimer);
+            cursorLeaveTimer = setTimeout(() => {
+                if (currentStudent && !document.getElementById('cursorLeaveOverlay').classList.contains('hidden')) {
+                    recordViolation("Курсор жұмыс аймағынан ұзақ уақытқа шықты");
+                }
+            }, 1800);
+        });
+
+        document.addEventListener('mouseenter', () => {
+            clearTimeout(cursorLeaveTimer);
+            document.getElementById('taskPane').classList.remove('security-blurred');
+            document.getElementById('cursorLeaveOverlay').classList.add('hidden');
+        });
+
+        // --- Window Blur & Tab Visibility ---
+        window.addEventListener('blur', () => {
+            if (!currentStudent) return;
+            activateSecurityShield("Басқа терезеге ауысу немесе скриншот жасау әрекеті тіркелді!");
+            recordViolation("Терезеден шығу");
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (!currentStudent) return;
+            if (document.hidden) {
+                activateSecurityShield("Басқа қойындыға ауысу тіркелді!");
+                recordViolation("Басқа қойындыға ауысу");
+            }
+        });
+
+        // --- Keyboard Shortcuts Blocking ---
+        document.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+            const isCtrlOrMeta = e.ctrlKey || e.metaKey;
+
+            if (e.key === 'PrintScreen' || ((e.metaKey || e.ctrlKey) && e.shiftKey && ['s', '3', '4', '5'].includes(key))) {
+                e.preventDefault();
+                if (currentStudent) {
+                    activateSecurityShield("Скриншот жасау әрекеті бұғатталды!");
+                    recordViolation("Скриншот жасау әрекеті");
+                }
+                return;
+            }
+            if (e.key === 'F12' || (isCtrlOrMeta && e.shiftKey && ['i', 'j', 'c'].includes(key))) {
+                e.preventDefault();
+                if (currentStudent) recordViolation("DevTools ашу әрекеті бұғатталды");
+                return;
+            }
+            if (isCtrlOrMeta && ['p', 's', 'u'].includes(key)) {
+                e.preventDefault();
+                if (currentStudent) recordViolation("Бетті басып шығару/сақтау бұғатталды");
+                return;
+            }
+            if (isCtrlOrMeta && key === 'c' && document.activeElement !== codeEditor) {
+                e.preventDefault();
+                if (currentStudent) showToast("Тапсырма мәтінін көшіруге тыйым салынған!");
+                return;
+            }
+        });
+
+        // --- Right-Click, Drag, Paste/Drop Blocking ---
+        document.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            if (currentStudent) showToast("Оң жақ батырма бұғатталған!");
+        });
+        document.addEventListener('dragstart', (e) => e.preventDefault());
+        codeEditor.addEventListener('paste', (e) => {
+            e.preventDefault();
+            if (currentStudent) recordViolation("Кодты көшіріп қою (Paste) бұғатталды");
+        });
+        codeEditor.addEventListener('drop', (e) => {
+            e.preventDefault();
+            if (currentStudent) recordViolation("Мәтінді сүйреп қою (Drop) бұғатталды");
+        });
+
+        // --- Mechanism #3: Moving Visible Dynamic Watermark ---
+        function renderWatermark() {
+            if (!currentStudent) return;
+            const wm = document.getElementById('dynamicWatermark');
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('kk-KZ', { hour12: false });
+            const dateStr = now.toLocaleDateString('kk-KZ');
+            const label = `${currentStudent.name}${currentStudent.className ? ' • ' + currentStudent.className : ''}<br>#${currentVariantCode} • ${timeStr} ${dateStr}`;
+            let html = '';
+            for (let i = 0; i < 20; i++) html += `<div class="watermark-item">${label}</div>`;
+            wm.innerHTML = html;
+        }
+        function startWatermark() {
+            document.getElementById('dynamicWatermark').classList.remove('hidden');
+            renderWatermark();
+            clearInterval(watermarkTimer);
+            watermarkTimer = setInterval(renderWatermark, 1000);
+        }
+        function stopWatermark() {
+            clearInterval(watermarkTimer);
+            document.getElementById('dynamicWatermark').classList.add('hidden');
+        }
+
+        // ============================================================
+        // 11. IMMEDIATE INITIALIZATION (TASKS LOAD INSTANTLY)
+        // ============================================================
+        window.onload = function() {
+            rebuildFlatLessons(2026);
+            renderCurriculum();
+            loadLesson(0);
+            initFirebase();
+        };
+    </script>
+</body>
+</html>
